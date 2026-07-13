@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SiMalaria — Sistem Prediksi & Rekomendasi Malaria</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar navbar-expand-lg sticky-top" id="mainNav">
+  <div class="container-lg">
+    <a class="navbar-brand" href="#">
+      <i class="fa-solid fa-virus me-2 text-warning"></i>
+      <span class="fw-bold text-white">SiMalaria</span>
+      <span class="ms-2 badge bg-warning text-dark small fw-normal d-none d-md-inline">v1.0</span>
+    </a>
+    <div class="d-flex align-items-center gap-3">
+      <span class="text-white-50 small d-none d-lg-block">Sistem Prediksi & Rekomendasi Malaria Berbasis AI</span>
+      <span class="badge bg-success-subtle text-success border border-success px-2 py-1">
+        <i class="fa-solid fa-circle-check me-1"></i>Model Aktif
+      </span>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero-section">
+  <div class="container-lg">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <div class="badge bg-warning bg-opacity-20 text-warning border border-warning border-opacity-50 px-3 py-2 mb-3">
+          <i class="fa-solid fa-flask-vial me-2"></i>XGBoost + LIME + Rekomendasi Klinis
+        </div>
+        <h1 class="display-5 fw-bold text-white mb-3 lh-sm">
+          Prediksi Malaria<br>
+          <span class="text-warning">Cerdas & Transparan</span>
+        </h1>
+        <p class="lead mb-4" style="color:rgba(255,255,255,0.8)">
+          Masukkan parameter hematologis pasien untuk mendapatkan prediksi malaria,
+          interpretasi LIME per-fitur, analisis nilai abnormal, dan rekomendasi
+          tindak lanjut klinis berbasis bukti.
+        </p>
+        <div class="d-flex flex-wrap gap-2 mb-4">
+          <div class="hero-stat"><i class="fa-solid fa-database text-warning me-2"></i>{{ metrics.n_total }} Data Latih</div>
+          <div class="hero-stat"><i class="fa-solid fa-bullseye text-warning me-2"></i>AUC {{ "%.2f"|format(metrics.auc) }}</div>
+          <div class="hero-stat"><i class="fa-solid fa-brain text-warning me-2"></i>XGBoost + LIME</div>
+        </div>
+        <a href="#input-section" class="btn btn-warning btn-lg fw-bold px-4 me-2">
+          <i class="fa-solid fa-stethoscope me-2"></i>Mulai Prediksi
+        </a>
+        <a href="#about-section" class="btn btn-outline-light btn-lg px-4">
+          Tentang Sistem
+        </a>
+      </div>
+      <div class="col-lg-6 d-none d-lg-block">
+        <div class="hero-cards-area">
+          <div class="floating-card card-1">
+            <i class="fa-solid fa-circle-check text-success me-2"></i>Interpretasi LIME
+          </div>
+          <div class="floating-card card-2">
+            <i class="fa-solid fa-chart-bar text-warning me-2"></i>Analisis Fitur
+          </div>
+          <div class="floating-card card-3">
+            <i class="fa-solid fa-clipboard-list text-info me-2"></i>Rekomendasi Klinis
+          </div>
+          <div class="hero-orb">
+            <i class="fa-solid fa-microscope fa-3x text-warning"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- METRICS STRIP -->
+<div class="metrics-strip">
+  <div class="container-lg">
+    <div class="row g-0 text-center">
+      {% for label, val in [
+        ('Accuracy', "%.1f"|format(metrics.accuracy*100) + '%'),
+        ('Precision', "%.1f"|format(metrics.precision*100) + '%'),
+        ('Recall', "%.1f"|format(metrics.recall*100) + '%'),
+        ('F1-Score', "%.1f"|format(metrics.f1*100) + '%'),
+        ('AUC-ROC', "%.3f"|format(metrics.auc)),
+        ('Total Data', metrics.n_total|string),
+      ] %}
+      <div class="col-6 col-md-2 metric-item">
+        <div class="metric-val">{{ val }}</div>
+        <div class="metric-lbl">{{ label }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- INPUT FORM -->
+<section class="py-5 bg-light" id="input-section">
+  <div class="container-lg">
+    <div class="section-head text-center mb-5">
+      <span class="section-badge">LANGKAH 1</span>
+      <h2 class="fw-bold mt-2 mb-1">Input Data Hematologis Pasien</h2>
+      <p class="text-muted">Isi seluruh parameter berdasarkan hasil pemeriksaan laboratorium darah</p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-xl-8">
+        <div class="card shadow-sm border-0 rounded-3">
+          <div class="card-body p-4">
+
+            <!-- Demografi -->
+            <div class="form-group-label">
+              <i class="fa-solid fa-user-circle me-2 text-primary"></i>Data Demografi
+            </div>
+            <div class="row g-3 mb-4">
+              <div class="col-sm-6">
+                <label class="form-label fw-semibold small">Jenis Kelamin <span class="text-danger">*</span></label>
+                <select class="form-select" id="Sex">
+                  <option value="male">Laki-laki (Male)</option>
+                  <option value="female">Perempuan (Female)</option>
+                </select>
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label fw-semibold small">
+                  Usia <span class="text-danger">*</span>
+                  <span class="text-muted fw-normal">(tahun)</span>
+                </label>
+                <input type="number" class="form-control" id="Age" min="1" max="100" placeholder="cth: 35">
+              </div>
+            </div>
+
+            <!-- Eritrosit -->
+            <div class="form-group-label">
+              <i class="fa-solid fa-droplet me-2 text-danger"></i>Parameter Eritrosit
+            </div>
+            <div class="row g-3 mb-4">
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label fw-semibold small">
+                  Hemoglobin <span class="text-danger">*</span>
+                  <span class="normal-badge">12–17.5</span>
+                </label>
+                <div class="input-group input-group-sm-custom">
+                  <input type="number" class="form-control" id="Hemoglobin" step="0.01" placeholder="cth: 14.5">
+                  <span class="input-group-text">g/dL</span>
+                </div>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label fw-semibold small">
+                  PCV/HCT <span class="text-danger">*</span>
+                  <span class="normal-badge">36–52</span>
+                </label>
+                <div class="input-group">
+                  <input type="number" class="form-control" id="PCV" step="0.01" placeholder="cth: 45.5">
+                  <span class="input-group-text">%</span>
+                </div>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label fw-semibold small">
+                  MCH <span class="text-danger">*</span>
+                  <span class="normal-badge">27–32</span>
+                </label>
+                <div class="input-group">
+                  <input type="number" class="form-control" id="MCH" step="0.01" placeholder="cth: 30.1">
+                  <span class="input-group-text">pg</span>
+                </div>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label fw-semibold small">
+                  MCHC <span class="text-danger">*</span>
+                  <span class="normal-badge">31–36</span>
+                </label>
+                <div class="input-group">
+                  <input type="number" class="form-control" id="MCHC" step="0.01" placeholder="cth: 32.7">
+                  <span class="input-group-text">g/dL</span>
+                </div>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label fw-semibold small">
+                  RDW-CV <span class="text-danger">*</span>
+                  <span class="normal-badge">11.5–14.5</span>
+                </label>
+                <div class="input-group">
+                  <input type="number" class="form-control" id="RDW" step="0.01" placeholder="cth: 13.5">
+                  <span class="input-group-text">%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Leukosit & Trombosit -->
+            <div class="form-group-label">
+              <i class="fa-solid fa-shield-virus me-2 text-success"></i>Parameter Leukosit & Trombosit
+            </div>
+            <div class="row g-3 mb-4">
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label fw-semibold small">
+                  Total WBC <span class="text-danger">*</span>
+                  <span class="normal-badge">4K–11K</span>
+                </label>
+                <div class="input-group">
+                  <input type="number" class="form-control" id="WBC" placeholder="cth: 5800">
+                  <span class="input-group-text">/cumm</span>
+                </div>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label fw-semibold small">
+                  Platelet Count <span class="text-danger">*</span>
+                  <span class="normal-badge">150K–400K</span>
+                </label>
+                <div class="input-group">
+                  <input type="number" class="form-control" id="Platelet_Count" placeholder="cth: 195000">
+                  <span class="input-group-text">/cumm</span>
+                </div>
+              </div>
+              <div class="col-sm-6 col-lg-2">
+                <label class="form-label fw-semibold small">
+                  Neutrofil <span class="text-danger">*</span>
+                  <span class="normal-badge">40–75</span>
+                </label>
+                <div class="input-group">
+                  <input type="number" class="form-control" id="Neutrophils" placeholder="43">
+                  <span class="input-group-text">%</span>
+                </div>
+              </div>
+              <div class="col-sm-6 col-lg-2">
+                <label class="form-label fw-semibold small">
+                  Limfosit <span class="text-danger">*</span>
+                  <span class="normal-badge">20–45</span>
+                </label>
+                <div class="input-group">
+                  <input type="number" class="form-control" id="Lymphocytes" placeholder="41">
+                  <span class="input-group-text">%</span>
+                </div>
+              </div>
+              <div class="col-sm-6 col-lg-2">
+                <label class="form-label fw-semibold small">
+                  Eosinofil <span class="text-danger">*</span>
+                  <span class="normal-badge">100–400</span>
+                </label>
+                <div class="input-group">
+                  <input type="number" class="form-control" id="Eosinophils" placeholder="245">
+                  <span class="input-group-text">/cumm</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Buttons -->
+            <div class="d-flex gap-2 flex-wrap">
+              <button class="btn btn-primary btn-lg fw-bold flex-grow-1" id="btnPredict">
+                <i class="fa-solid fa-magnifying-glass-chart me-2"></i>Analisis & Prediksi
+              </button>
+              <button class="btn btn-outline-success btn-lg px-3" id="btnSamplePos" title="Contoh pasien positif">
+                <i class="fa-solid fa-circle-plus"></i>
+              </button>
+              <button class="btn btn-outline-secondary btn-lg px-3" id="btnSampleNeg" title="Contoh pasien negatif">
+                <i class="fa-solid fa-circle-minus"></i>
+              </button>
+              <button class="btn btn-outline-danger btn-lg px-3" id="btnReset" title="Reset form">
+                <i class="fa-solid fa-rotate-left"></i>
+              </button>
+            </div>
+            <p class="text-muted small mt-2 mb-0">
+              <i class="fa-solid fa-circle-info me-1 text-primary"></i>
+              <span class="text-success fw-semibold"><i class="fa-solid fa-circle-plus"></i></span> = contoh positif &nbsp;
+              <span class="text-secondary fw-semibold"><i class="fa-solid fa-circle-minus"></i></span> = contoh negatif &nbsp;
+              <span class="text-danger fw-semibold"><i class="fa-solid fa-rotate-left"></i></span> = reset
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Info Panel -->
+      <div class="col-xl-4">
+        <div class="info-panel h-100">
+          <h6 class="fw-bold mb-3">
+            <i class="fa-solid fa-circle-question me-2 text-warning"></i>Panduan Pengisian
+          </h6>
+          <div class="guide-steps">
+            <div class="guide-step">
+              <span class="step-n">1</span>
+              <span>Isi data demografi (jenis kelamin dan usia pasien)</span>
+            </div>
+            <div class="guide-step">
+              <span class="step-n">2</span>
+              <span>Masukkan hasil pemeriksaan CBC dari laboratorium</span>
+            </div>
+            <div class="guide-step">
+              <span class="step-n">3</span>
+              <span>Klik <strong>Analisis & Prediksi</strong></span>
+            </div>
+            <div class="guide-step">
+              <span class="step-n">4</span>
+              <span>Lihat hasil prediksi, interpretasi LIME, dan rekomendasi klinis</span>
+            </div>
+          </div>
+          <div class="info-divider"></div>
+          <div class="info-note">
+            <i class="fa-solid fa-triangle-exclamation text-warning me-2"></i>
+            <strong>Perhatian:</strong> Sistem ini adalah alat bantu skrining berbasis AI,
+            bukan pengganti diagnosis klinis. Hasil harus dikonfirmasi oleh tenaga kesehatan.
+          </div>
+          <div class="info-divider"></div>
+          <div class="row g-2 text-center">
+            <div class="col-6">
+              <div class="mini-stat">
+                <div class="fw-bold text-warning">{{ metrics.n_positif }}</div>
+                <div class="small text-white-50">Kasus Positif</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="mini-stat">
+                <div class="fw-bold text-warning">{{ metrics.n_negatif }}</div>
+                <div class="small text-white-50">Kasus Negatif</div>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3">
+            <div class="small text-white-50 mb-1">Dataset: Malaria Disease Dataset</div>
+            <div class="small text-white-50">Metode: XGBoost + SMOTE + LIME</div>
+            <div class="small text-white-50">Ref: Attai et al. (2024), Trop. Med. Infect. Dis.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LOADING -->
+<div id="loadingOverlay" class="loading-overlay d-none">
+  <div class="loading-box">
+    <div class="loading-spinner"></div>
+    <p class="fw-bold mt-3 mb-1">Menganalisis Data Pasien...</p>
+    <p class="text-muted small">Model XGBoost sedang memproses & LIME menghasilkan interpretasi</p>
+    <div class="loading-steps mt-3">
+      <div class="load-step active" id="ls1"><i class="fa-solid fa-check me-2"></i>Normalisasi data input</div>
+      <div class="load-step" id="ls2"><i class="fa-solid fa-spinner fa-spin me-2"></i>Prediksi model XGBoost</div>
+      <div class="load-step" id="ls3">Interpretasi LIME (500 sampel)</div>
+      <div class="load-step" id="ls4">Menyusun rekomendasi klinis</div>
+    </div>
+  </div>
+</div>
+
+<!-- HASIL -->
+<section class="py-5" id="result-section" style="display:none;">
+  <div class="container-lg">
+    <div class="section-head text-center mb-5">
+      <span class="section-badge">LANGKAH 2</span>
+      <h2 class="fw-bold mt-2 mb-1">Hasil Analisis & Rekomendasi</h2>
+      <p class="text-muted">Berdasarkan model XGBoost + interpretasi LIME</p>
+    </div>
+
+    <!-- VERDICT -->
+    <div class="row justify-content-center mb-4">
+      <div class="col-lg-9">
+        <div class="verdict-card" id="verdictCard">
+          <div class="row align-items-center g-3">
+            <div class="col-auto">
+              <div class="verdict-icon-wrap" id="verdictIconWrap">
+                <i class="fa-solid fa-circle-xmark fa-2x" id="verdictIcon"></i>
+              </div>
+            </div>
+            <div class="col">
+              <div class="small text-muted fw-semibold mb-1 text-uppercase letter-spacing">Hasil Prediksi Model XGBoost</div>
+              <div class="verdict-label" id="verdictLabel">—</div>
+              <div class="text-muted small" id="verdictSub">—</div>
+            </div>
+            <div class="col-auto">
+              <div class="prob-gauge" id="probGauge">
+                <div class="prob-val" id="probVal">0%</div>
+                <div class="prob-sub">Prob. Positif</div>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3 px-1">
+            <div class="d-flex justify-content-between small text-muted mb-1">
+              <span>Negatif <span id="probNegPct" class="fw-semibold">0%</span></span>
+              <span>Positif <span id="probPosPct" class="fw-semibold">0%</span></span>
+            </div>
+            <div class="prob-bar-track">
+              <div class="prob-bar-fill" id="probBarFill" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- LIME Chart -->
+      <div class="col-lg-6">
+        <div class="result-card h-100">
+          <div class="result-card-header">
+            <div>
+              <h6 class="fw-bold mb-0">
+                <i class="fa-solid fa-chart-bar text-primary me-2"></i>Interpretasi LIME
+              </h6>
+              <p class="text-muted small mb-0 mt-1">Kontribusi setiap parameter terhadap prediksi model</p>
+            </div>
+            <span class="badge bg-primary-subtle text-primary">Per Fitur</span>
+          </div>
+          <div class="result-card-body">
+            <div id="limeChart"></div>
+            <div class="lime-legend">
+              <div class="d-flex align-items-center gap-1">
+                <div class="dot dot-red"></div>
+                <span class="small text-muted">Mendorong → Positif</span>
+              </div>
+              <div class="d-flex align-items-center gap-1">
+                <div class="dot dot-green"></div>
+                <span class="small text-muted">Mendorong → Negatif</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Abnormal Values -->
+      <div class="col-lg-6">
+        <div class="result-card h-100">
+          <div class="result-card-header">
+            <div>
+              <h6 class="fw-bold mb-0">
+                <i class="fa-solid fa-triangle-exclamation text-warning me-2"></i>Parameter Abnormal
+              </h6>
+              <p class="text-muted small mb-0 mt-1">Nilai di luar rentang normal hematologis</p>
+            </div>
+          </div>
+          <div class="result-card-body">
+            <div id="abnormalList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rekomendasi Full Width -->
+      <div class="col-12">
+        <div class="result-card">
+          <div class="result-card-header">
+            <div>
+              <h6 class="fw-bold mb-0">
+                <i class="fa-solid fa-clipboard-list me-2"></i>Rekomendasi & Tindak Lanjut Klinis
+              </h6>
+              <p class="text-muted small mb-0 mt-1">Berdasarkan tingkat risiko prediksi dan profil hematologis pasien</p>
+            </div>
+            <div id="riskBadge" class="risk-badge">—</div>
+          </div>
+          <div class="result-card-body">
+            <div class="row g-4">
+              <div class="col-lg-7">
+                <ul class="rec-list" id="recList"></ul>
+              </div>
+              <div class="col-lg-5">
+                <div class="tindak-box" id="tindakBox">
+                  <div class="fw-bold mb-2 d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-notes-medical"></i> Tindak Lanjut
+                  </div>
+                  <p class="mb-2 small" id="tindakText">—</p>
+                  <hr class="my-2 opacity-25">
+                  <div class="fw-semibold small mb-1">
+                    <i class="fa-solid fa-pills me-1"></i> Catatan Terapi
+                  </div>
+                  <p class="mb-0 small opacity-90" id="obatNote">—</p>
+                </div>
+                <div class="disclaimer-box mt-3">
+                  <i class="fa-solid fa-circle-exclamation me-2"></i>
+                  <strong>Disclaimer:</strong> Sistem ini merupakan alat bantu skrining.
+                  Semua hasil harus divalidasi oleh tenaga kesehatan yang berwenang.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="text-center mt-4 d-flex justify-content-center gap-3 flex-wrap">
+      <button class="btn btn-outline-secondary px-4" onclick="window.print()">
+        <i class="fa-solid fa-print me-2"></i>Cetak Hasil
+      </button>
+      <button class="btn btn-primary px-4" id="btnNewPatient">
+        <i class="fa-solid fa-user-plus me-2"></i>Pasien Baru
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section class="py-5 bg-light" id="about-section">
+  <div class="container-lg">
+    <div class="section-head text-center mb-5">
+      <span class="section-badge">TEKNOLOGI</span>
+      <h2 class="fw-bold mt-2">Arsitektur Sistem SiMalaria</h2>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-6 col-lg-3">
+        <div class="tech-card">
+          <div class="tech-icon" style="background:#EFF6FF; color:#2563EB">
+            <i class="fa-solid fa-tree fa-lg"></i>
+          </div>
+          <h6 class="fw-bold mt-3">XGBoost</h6>
+          <p class="small text-muted mb-0">Gradient Boosting terbaik untuk data tabular hematologis — akurat & cepat</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="tech-card">
+          <div class="tech-icon" style="background:#FFFBEB; color:#D97706">
+            <i class="fa-solid fa-magnifying-glass-chart fa-lg"></i>
+          </div>
+          <h6 class="fw-bold mt-3">LIME</h6>
+          <p class="small text-muted mb-0">Local Interpretable Model-Agnostic Explanations — menjelaskan per-prediksi</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="tech-card">
+          <div class="tech-icon" style="background:#F0FDF4; color:#16A34A">
+            <i class="fa-solid fa-scale-balanced fa-lg"></i>
+          </div>
+          <h6 class="fw-bold mt-3">SMOTE</h6>
+          <p class="small text-muted mb-0">Penanganan data tidak seimbang untuk meningkatkan recall deteksi positif</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="tech-card">
+          <div class="tech-icon" style="background:#EFF8FF; color:#0891B2">
+            <i class="fa-solid fa-server fa-lg"></i>
+          </div>
+          <h6 class="fw-bold mt-3">Flask API</h6>
+          <p class="small text-muted mb-0">Backend Python REST API yang ringan, cepat, dan mudah di-deploy</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alur Sistem -->
+    <div class="mt-5">
+      <h5 class="fw-bold text-center mb-4">Alur Kerja Sistem</h5>
+      <div class="workflow-row">
+        <div class="wf-step"><div class="wf-icon bg-primary"><i class="fa-solid fa-user-nurse"></i></div><div class="wf-label">Input Data<br>Pasien</div></div>
+        <div class="wf-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+        <div class="wf-step"><div class="wf-icon bg-info"><i class="fa-solid fa-database"></i></div><div class="wf-label">Normalisasi<br>StandardScaler</div></div>
+        <div class="wf-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+        <div class="wf-step"><div class="wf-icon bg-success"><i class="fa-solid fa-tree"></i></div><div class="wf-label">Prediksi<br>XGBoost</div></div>
+        <div class="wf-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+        <div class="wf-step"><div class="wf-icon bg-warning"><i class="fa-solid fa-magnifying-glass"></i></div><div class="wf-label">Interpretasi<br>LIME</div></div>
+        <div class="wf-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+        <div class="wf-step"><div class="wf-icon bg-danger"><i class="fa-solid fa-clipboard-list"></i></div><div class="wf-label">Rekomendasi<br>Klinis</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="py-4 bg-dark text-center">
+  <div class="container-lg">
+    <p class="text-white mb-1 small">
+      <strong>SiMalaria</strong> — Sistem Prediksi & Rekomendasi Penyakit Malaria Berbasis AI
+    </p>
+    <p class="text-white-50 mb-0 small">
+      Implementasi penelitian skripsi:
+      <em>Klasifikasi Malaria Menggunakan Gradient Boosting dengan Interpretasi LIME</em> |
+      Ref: Attai et al. (2024), <em>Trop. Med. Infect. Dis.</em>
+    </p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
